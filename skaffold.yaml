@@ -1,0 +1,27 @@
+apiVersion: skaffold/v4beta1
+kind: Config
+metadata:
+  name: scverse-jupyter-pod
+
+build:
+  local:
+    push: true
+    useDockerCLI: true
+    tryImportMissing: true
+  artifacts:
+    - image: dolmomar/scverse-jupyter
+      docker:
+        dockerfile: scverse_image
+
+deploy:
+  kubectl:
+    defaultNamespace: braingeneers
+    remoteManifests:
+      - k8s/jupyter_pod.yaml
+
+portForward:
+  - resourceType: pod
+    resourceName: dolmo-gpu-scverse-jupyter
+    namespace: braingeneers
+    port: 8888
+    localPort: 8888
