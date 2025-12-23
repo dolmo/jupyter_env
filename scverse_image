@@ -1,0 +1,59 @@
+# === Ultra-small CUDA runtime base ===
+FROM nvidia/cuda:11.8.0-runtime-ubuntu22.04
+
+# Prevent interactive apt prompts (tzdata/timezone)
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=Etc/UTC
+
+# --- System dependencies ---
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tzdata \
+    python3 python3-pip python3-venv python3-dev \
+    git \
+    gcc g++ make build-essential \
+    libffi-dev \
+    libhdf5-dev \
+    libgl1 \
+    libcurl4-openssl-dev \
+    libssl-dev \
+    libxml2-dev \
+    r-base r-base-dev \
+    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
+    && echo $TZ > /etc/timezone \
+    && dpkg-reconfigure -f noninteractive tzdata \
+    && rm -rf /var/lib/apt/lists/*
+
+# Upgrade pip tooling
+RUN python3 -m pip install --no-cache-dir --upgrade pip setuptools wheel
+
+# Install PyTorch GPU (CUDA 11.8)
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu118
+
+# Scientific Python stack
+RUN pip install --no-cache-dir numpy pandas scipy matplotlib seaborn h5py anndata
+
+# scverse + Milo deps
+RUN pip install --no-cache-dir \
+    scanpy scvi-tools pertpy \
+    statsmodels scikit-learn umap-learn pynndescent python-igraph leidenalg
+
+# IMPORTANT: pin rpy2 to avoid Milo crashing (pertpy calls numpy2ri.activate())
+RUN pip install --no-cache-dir "rpy2==3.5.16"
+
+# Install edgeR via Bioconductor
+RUN R -e "install.packages('BiocManager', repos='https://cloud.r-project.org')" && \
+    R -e "BiocManager::install('edgeR', ask=FALSE, update=FALSE)"
+
+# Jupyter
+RUN pip install --no-cache-dir jupyterlab ipykernel
+
+# Kernel
+RUN python3 -m ipykernel install --user \
+    --name scverse \
+    --display-name "scverse (Python 3.10 GPU)"
+
+RUN mkdir -p /workspace
+WORKDIR /workspace
+EXPOSE 8888
+
+CMD ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser", "--allow-root", "--NotebookApp.token=''"]
